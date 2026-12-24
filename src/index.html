@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where Was I?</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="no-doc">
+
+<svg hidden>
+  <symbol id="i-sidebar" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 20 20"><path d="M12 4.5 6.5 10l5.500 5.500"/></symbol>
+  <symbol id="i-next" viewBox="0 0 20 20"><path d="M8 4.500 13.500 10 8 15.500"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 20 20"><path d="M4.500 10h11"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M4.500 10h11M10 4.500v11"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 20 20"><path d="M5.500 3h9v14L10 13.500 5.500 17z"/></symbol>
+  <symbol id="i-note" viewBox="0 0 20 20"><path d="M3.500 3.500h13v9l-4 4h-9zM12.500 16.500v-4h4M6.500 7.500h7M6.500 10.500h4"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 20 20"><path d="m4 16 .8-3.500L13.500 3.800l2.700 2.700-8.700 8.700z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 20 20"><path d="M15.500 10a5.500 5.500 0 1 1-1.700-4M14.500 2.500V6H11"/></symbol>
+</svg>
+
+<header id="toolbar">
+  <div class="group">
+    <button id="btn-sidebar" class="icon doc-only" aria-label="Toggle sidebar" title="Sidebar (S)"><svg><use href="#i-sidebar"/></svg></button>
+    <button id="btn-open" title="Open a PDF or EPUB (Cmd/Ctrl+O)">Open</button>
+    <button id="btn-recent" title="Recent files (R)">Recent</button>
+    <span id="doc-name" class="doc-only"></span>
+  </div>
+  <div class="group doc-only">
+    <button id="btn-prev" class="icon" aria-label="Previous page" title="Previous page (←)"><svg><use href="#i-prev"/></svg></button>
+    <label class="pager"><input id="page-input" inputmode="numeric" autocomplete="off" aria-label="Page number"> / <span id="page-count">0</span></label>
+    <button id="btn-next" class="icon" aria-label="Next page" title="Next page (→)"><svg><use href="#i-next"/></svg></button>
+  </div>
+  <div class="group end doc-only">
+    <button id="btn-zoom-out" class="icon" aria-label="Zoom out" title="Zoom out (−)"><svg><use href="#i-minus"/></svg></button>
+    <select id="zoom" aria-label="Zoom">
+      <option id="zoom-custom" value="custom" hidden></option>
+      <option value="width">Fit width</option>
+      <option value="page">Fit page</option>
+      <option value="0.5">50%</option>
+      <option value="0.75">75%</option>
+      <option value="1">100%</option>
+      <option value="1.25">125%</option>
+      <option value="1.5">150%</option>
+      <option value="2">200%</option>
+      <option value="3">300%</option>
+    </select>
+    <button id="btn-zoom-in" class="icon" aria-label="Zoom in" title="Zoom in (+)"><svg><use href="#i-plus"/></svg></button>
+    <button id="btn-bookmark" class="icon" aria-label="Bookmark this page" aria-pressed="false" title="Bookmark this page (B)"><svg><use href="#i-bookmark"/></svg></button>
+    <button id="btn-note" class="icon" aria-label="Add a note" title="Add a note (N)"><svg><use href="#i-note"/></svg></button>
+    <button id="btn-view" popovertarget="view-menu">View</button>
+  </div>
+</header>
+
+<div id="view-menu" popover>
+  <fieldset>
+    <legend>Colors</legend>
+    <label><input type="radio" name="theme" value="light"> Light</label>
+    <label><input type="radio" name="theme" value="sepia"> Sepia</label>
+    <label><input type="radio" name="theme" value="dim"> Dim, original pages</label>
+    <label><input type="radio" name="theme" value="code"> Soft dark, like VS Code</label>
+    <label><input type="radio" name="theme" value="dark"> Dark, inverted pages</label>
+  </fieldset>
+  <fieldset>
+    <legend>Layout</legend>
+    <label><input type="radio" name="layout" value="scroll"> Continuous</label>
+    <label><input type="radio" name="layout" value="single"> One page at a time</label>
+    <label><input type="radio" name="layout" value="spread"> Two pages</label>
+    <label class="sub pdf-only"><input type="checkbox" id="cover"> First page is a cover</label>
+  </fieldset>
+  <div class="row">
+    <button id="btn-rotate" class="pdf-only"><svg><use href="#i-rotate"/></svg> Rotate</button>
+    <button id="btn-fullscreen" title="Fullscreen (F)">Fullscreen</button>
+  </div>
+</div>
+
+<main>
+  <aside id="sidebar" class="doc-only">
+    <div role="tablist" aria-label="Sidebar">
+      <button role="tab" data-tab="contents">Contents</button>
+      <button role="tab" data-tab="bookmarks">Bookmarks</button>
+      <button role="tab" data-tab="notes">Notes</button>
+    </div>
+    <div id="panel" role="tabpanel"></div>
+  </aside>
+
+  <div id="viewer" class="doc-only" tabindex="0" aria-label="Document"><div id="pages"></div></div>
+  <div id="book" class="doc-only"></div>
+
+  <section id="home">
+    <div class="home-inner">
+      <div class="home-head">
+        <h1>Where Was I?</h1>
+        <button id="btn-home-close" class="doc-only">Back to reading</button>
+        <button id="btn-home-open" class="primary">Open a book</button>
+      </div>
+      <ul id="recent-list"></ul>
+      <p id="recent-empty">Nothing here yet. Open a PDF or EPUB, or drop one anywhere in this window.</p>
+      <footer>
+        <p>Your books, notes and bookmarks are kept in this browser only. Export a backup before clearing browser data.</p>
+        <div class="row">
+          <button id="btn-export">Export notes and bookmarks</button>
+          <button id="btn-import">Import</button>
+        </div>
+      </footer>
+    </div>
+  </section>
+</main>
+
+<button id="quote-btn" hidden><svg><use href="#i-note"/></svg> Add note</button>
+<div id="drop-hint" hidden>Drop the file to open it</div>
+<div id="loading" role="status" hidden></div>
+<div id="toast" role="status" hidden></div>
+
+<dialog id="dialog">
+  <form method="dialog">
+    <h2></h2>
+    <blockquote></blockquote>
+    <textarea rows="6"></textarea>
+    <input>
+    <div class="row">
+      <button value="delete" class="danger" formnovalidate>Delete</button>
+      <span class="spacer"></span>
+      <button type="button" data-cancel>Cancel</button>
+      <button value="ok" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<input type="file" id="file-input" accept=".pdf,.epub,application/pdf,application/epub+zip" hidden>
+<input type="file" id="import-input" accept=".json,application/json" hidden>
+
+<script src="vendor/pdfjs.js"></script>
+<script src="epub.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
