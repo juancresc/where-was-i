@@ -2,6 +2,8 @@
 
 A PDF and EPUB reader that remembers your place. It is one HTML file: no server, no install, no account, and it works offline.
 
+![Reading an EPUB in the soft dark view, with a note in the sidebar and a bookmark](docs/screenshot.png)
+
 ## Use it
 
 1. Download [`index.html`](index.html) (on its GitHub page, use **Download raw file**).
