@@ -2,7 +2,8 @@
 /* ---------- Start ---------- */
 
 applySettings();
+document.head.append(el('style', { textContent: Epub.STICKY('.page .sticky') }));
+showHighlightColor();
 renderPanel();
 renderRecent();
-const last = store.get('last');
-if (last && getDoc(last)) openRecent(last);
+restoreTabs();

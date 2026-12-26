@@ -26,7 +26,21 @@ function savePosition() {
   clearTimeout(saveTimer);
   saveTimer = null;
   if (!S?.anchor) return;
-  store.set('pos:' + S.id, { page: S.page, anchor: S.anchor, zoom: S.zoom, rotation: S.rotation, progress: progress() });
+  const place = { page: S.page, anchor: S.anchor, zoom: S.zoom, rotation: S.rotation, progress: progress() };
+  current.place = place;
+  current.at = placeName(S.page);
+  saveTabs();
+  labelTabs();
+  // The book's own place follows the tab the reader last moved in, not one that was only looked at.
+  if (hasMoved() || !store.get('pos:' + S.id)) store.set('pos:' + S.id, place);
+}
+function markStart() { S.start = { page: S.page, fy: S.anchor?.fy, zoom: S.zoom, rotation: S.rotation }; }
+function hasMoved() {
+  if (S.moved || !S.start) return !!S.moved;
+  const { page, fy, zoom, rotation } = S.start;
+  // Laying a PDF out again, such as after resizing the window, shifts it by a few pixels.
+  const slack = S.kind === 'epub' ? 1e-6 : 0.02;
+  return S.moved = page !== S.page || zoom !== S.zoom || rotation !== S.rotation || Math.abs(fy - S.anchor.fy) > slack;
 }
 // How far through the book you are, from 0 to 1.
 function progress() {

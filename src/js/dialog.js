@@ -1,7 +1,10 @@
 'use strict';
 /* ---------- Dialog ---------- */
 
-function ask({ title, value = '', quote = '', type = 'text', ok = 'Save', canDelete = false }) {
+// One question at a time: a password prompt must not replace a note being written.
+let lastAnswer = Promise.resolve();
+const ask = options => lastAnswer = lastAnswer.then(() => showDialog(options));
+function showDialog({ title, value = '', quote = '', type = 'text', ok = 'Save', canDelete = false }) {
   const d = $('dialog'), area = d.querySelector('textarea'), input = d.querySelector('input');
   const long = type === 'note', field = long ? area : input;
   d.querySelector('h2').textContent = title;
@@ -15,7 +18,6 @@ function ask({ title, value = '', quote = '', type = 'text', ok = 'Save', canDel
   d.querySelector('[value=delete]').hidden = !canDelete;
   d.querySelector('[value=ok]').textContent = ok;
   d.returnValue = '';
-  if (d.open) d.close();
   d.showModal();
   field.focus();
   return new Promise(resolve => {

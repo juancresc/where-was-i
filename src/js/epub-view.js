@@ -1,5 +1,18 @@
 'use strict';
 /* Shows one EPUB section at a time in a locked-down iframe. */
+// Sticky notes look the same on a PDF page and inside a book's frame, where the page's own styles don't reach.
+Epub.STICKY = sticky => `
+  ${sticky}, ${sticky} * { all: initial; box-sizing: border-box; color: #2b2410; font: 13px/1.45 system-ui, sans-serif; }
+  ${sticky} { position: absolute; z-index: 9; display: block; width: 190px; padding: 16px 12px 10px; background: #ffe98a; border-radius: 3px; box-shadow: 0 3px 10px rgb(0 0 0 / .3); cursor: grab; touch-action: none; user-select: none; }
+  ${sticky}:active { cursor: grabbing; }
+  ${sticky}:focus-within { z-index: 10; box-shadow: 0 6px 20px rgb(0 0 0 / .4); }
+  ${sticky} textarea { display: block; width: 100%; min-height: 38px; max-height: 320px; overflow: auto; field-sizing: content; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
+  ${sticky} textarea:focus { pointer-events: auto; cursor: text; user-select: text; }
+  ${sticky} textarea::placeholder { color: rgb(43 36 16 / .55); }
+  ${sticky} button { position: absolute; top: 0; right: 0; width: 22px; height: 20px; font-size: 15px; line-height: 20px; text-align: center; cursor: pointer; opacity: 0; }
+  ${sticky}:hover button, ${sticky}:focus-within button { opacity: .7; }
+  ${sticky} button:hover, ${sticky} button:focus-visible { opacity: 1; }`;
+
 Epub.createView = (() => {
 
 const { prepareSection, resolve, isExternal, XLINK } = Epub;
@@ -13,6 +26,7 @@ const COLORS = {
 };
 // No scripts, no network: only this book's own images, fonts and styles.
 const POLICY = "default-src 'none'; img-src blob: data:; media-src blob: data:; font-src blob: data:; style-src 'unsafe-inline'";
+const INKS = { yellow: '255 205 0', green: '70 200 90', blue: '60 150 255', pink: '255 90 160' };
 const TOP = 24; // a line this close to the top edge counts as the first visible one
 
 function createView(host, book, hooks) {
@@ -32,7 +46,7 @@ function createView(host, book, hooks) {
     const columns = style.layout === 'spread' && W() >= 700 ? 2 : 1;
     const side = Math.max(24, (W() / columns - 720) / 2), columnWidth = W() / columns - 2 * side;
     return `
-      html { font-size: ${18 * style.zoom}px !important; background: ${c.page} !important; color-scheme: ${c.dark ? 'dark' : 'light'}; margin: 0 !important; padding: 0 !important; ${paged() ? 'overflow: hidden !important; height: 100% !important;' : 'overflow-x: hidden; overflow-y: auto;'} }
+      html { font-size: ${18 * style.zoom}px !important; background: ${c.page} !important; color-scheme: ${c.dark ? 'dark' : 'light'}; margin: 0 !important; padding: 0 !important; ${paged() ? 'overflow: hidden !important; height: 100% !important; touch-action: pinch-zoom;' : 'overflow-x: hidden; overflow-y: auto;'} }
       body { position: relative !important; box-sizing: border-box !important; margin: 0 auto !important; line-height: 1.6; overflow-wrap: break-word; color: ${c.text}; font-family: Georgia, "Times New Roman", serif;
         ${paged()
           ? `width: ${W()}px !important; max-width: none !important; height: ${H()}px !important; min-height: 0 !important; padding: 36px ${side}px !important; column-width: ${columnWidth}px !important; column-count: ${columns} !important; column-gap: ${2 * side}px !important; column-fill: auto !important; overflow: visible !important;`
@@ -43,10 +57,13 @@ function createView(host, book, hooks) {
       a { color: ${c.link || '#1f5fbf'}; }
       ${c.force ? `body, body *:not([data-reader], [data-reader] *) { color: ${c.text} !important; background-color: transparent !important; border-color: color-mix(in srgb, currentColor 40%, transparent) !important; }
       body a[href], body a[href] * { color: ${c.link} !important; }` : ''}
+      ${Object.entries(INKS).map(([name, ink]) => `::highlight(reader-${name}) { background-color: rgb(${ink} / .4); }`).join('\n')}
+      html[data-placing] * { cursor: crosshair !important; }
       ::selection { background: rgb(40 120 230 / .35); }
       button[data-reader] { all: initial; cursor: pointer; box-sizing: border-box; font: 14px system-ui, sans-serif; }
       button[data-reader]:focus-visible { outline: 2px solid ${c.link || '#1f5fbf'}; }
       button[data-reader=next] { display: ${paged() ? 'none' : 'block'}; margin: 56px auto 0; padding: 9px 16px; border-radius: 6px; color: ${c.text}; border: 1px solid color-mix(in srgb, ${c.text} 35%, transparent); }
+${Epub.STICKY('[data-reader=sticky]')}
       button[data-reader=pin] { position: absolute; z-index: 9; width: 22px; height: 22px; border-radius: 6px; background: #eda83b; color: #1f1503; text-align: center; line-height: 22px; box-shadow: 0 1px 3px rgb(0 0 0 / .35); }`;
   }
 
@@ -122,7 +139,10 @@ function createView(host, book, hooks) {
     if (rect) moveToRect(rect); else if (paged()) setPage(0); else scroller().scrollTop = 0;
     held = place;
   }
+  let laidW = 0, laidH = 0; // the size the text was last laid out for
+  const outdated = () => W() !== laidW || paged() && H() !== laidH;
   function layout(place) {
+    laidW = W(); laidH = H();
     styleNode.textContent = css();
     if (paged()) {
       body.style.setProperty('transform', 'none', 'important');
@@ -134,28 +154,82 @@ function createView(host, book, hooks) {
     lastScroll = scroller().scrollTop;
   }
   let lastScroll = 0;
-  function moved() { hooks.onMove(section, position()); }
+  let lastPlace = 0;
+  function moved() { lastPlace = position(); hooks.onMove(section, lastPlace); }
+  function resized() {
+    // By now a new width has moved the text to other lines, so go by the place noted before that.
+    if (outdated()) { layout(lastPlace); moved(); return; }
+    // Only the height changed, as when a phone hides its address bar. The text stays put unless a picture above it is resized.
+    laidH = H();
+    const place = position(), before = rectAt(place)?.top;
+    styleNode.textContent = css();
+    const shift = (rectAt(place)?.top ?? 0) - (before ?? 0);
+    if (Math.abs(shift) > 1) { scroller().scrollTop += shift; drawPins(); }
+  }
 
   /* Notes */
   let notes = [];
+  const columnWidth = box => paged() ? W() / (style.layout === 'spread' && W() >= 700 ? 2 : 1) : box.width;
+  // A point on the screen as how far across the column it is and the nearest place in the text.
+  function spotAt(x, y) {
+    x = Math.min(Math.max(x, 0), W() - 1);
+    y = Math.min(Math.max(y, 0), H() - 1);
+    const box = body.getBoundingClientRect(), column = columnWidth(box);
+    const left = paged() ? Math.floor(x / column) * column : box.left;
+    const inText = Math.min(Math.max(x, left + 30), left + column - 30);
+    const spot = doc.caretPositionFromPoint?.(inText, y), range = spot ? null : doc.caretRangeFromPoint?.(inText, y);
+    const node = spot?.offsetNode ?? range?.startContainer, entry = nodes.find(n => n.node === node);
+    const place = entry && total ? (entry.start + (spot ? spot.offset : range.startOffset)) / total
+      // Not on text: the next line below or, past the end of a column, the start of the next one.
+      : total ? Math.min(firstOffset(r => paged() && r.left >= left + column || r.right > left && r.bottom > y), total - 1) / total : 0;
+    return [(x - left) / column, place];
+  }
   function drawPins() {
     if (!doc) return;
-    body.querySelectorAll('[data-reader=pin]').forEach(p => p.remove());
+    body.querySelectorAll('[data-reader=pin], [data-reader=sticky]').forEach(p => p.remove());
     const box = body.getBoundingClientRect();
     for (const note of notes) {
       const r = rectAt(note.at[1]) || { left: 0, top: box.top + 40 };
+      const column = columnWidth(box), left = paged() ? Math.floor((r.left - box.left) / column) * column : 0;
+      if (note.placed) {
+        const sticky = hooks.makeSticky(note, doc, (x, y) => hooks.onMoveNote(note, section, spotAt(x, y)));
+        sticky.dataset.reader = 'sticky';
+        // Keeps it inside the column or, when scrolling, inside the window.
+        const [min, max] = paged() ? [left, left + column] : [-box.left, W() - box.left];
+        sticky.style.left = Math.max(min, Math.min(left + note.at[0] * column, max - 190)) + 'px';
+        sticky.style.top = r.top - box.top + 'px';
+        body.append(sticky);
+        continue;
+      }
       const pin = doc.createElement('button');
       pin.dataset.reader = 'pin';
       pin.textContent = '✎';
       pin.title = note.text || note.quote;
       pin.setAttribute('aria-label', 'Open note');
-      const column = paged() ? W() / (style.layout === 'spread' && W() >= 700 ? 2 : 1) : box.width;
-      const left = paged() ? Math.floor((r.left - box.left) / column) * column : 0;
       pin.style.left = left + 1 + 'px';
       pin.style.top = r.top - box.top + 'px';
       pin.onclick = () => hooks.onNote(note);
       body.append(pin);
     }
+    hooks.resumeSticky(body);
+  }
+
+  /* Highlights, painted by the browser over ranges of text, so the book's own markup stays as it is. */
+  let highlights = []; // { id, color, range }
+  function drawHighlights(list) {
+    const { CSS, Highlight } = frame.contentWindow;
+    const point = offset => {
+      const n = nodes.findLast(n => n.start <= offset) || nodes[0];
+      return [n.node, Math.min(offset - n.start, n.node.length)];
+    };
+    highlights = !nodes.length ? [] : list.map(h => {
+      const range = doc.createRange();
+      range.setStart(...point(Math.round(h.at[1] * total)));
+      range.setEnd(...point(Math.round(h.end * total)));
+      return { id: h.id, color: h.color, range };
+    });
+    if (!Highlight || !CSS.highlights) return;
+    for (const name of Object.keys(INKS)) CSS.highlights.set('reader-' + name, new Highlight(...highlights.filter(h => h.color === name).map(h => h.range)));
   }
 
   async function show(n, place = 0) {
@@ -203,6 +277,7 @@ function createView(host, book, hooks) {
     notes = hooks.notesFor(n);
     indexText();
     layout(place);
+    drawHighlights(hooks.highlightsFor(n));
     listen();
     frame.style.visibility = '';
     if (!document.activeElement || document.activeElement === document.body) focus();
@@ -214,7 +289,7 @@ function createView(host, book, hooks) {
     doc.addEventListener('scroll', () => {
       waiting ||= requestAnimationFrame(() => {
         waiting = 0;
-        if (!doc) return;
+        if (!doc || outdated()) return; // resized() is about to run
         if (paged()) { scroller().scrollLeft = scroller().scrollTop = 0; return; }
         if (Math.abs(scroller().scrollTop - lastScroll) > 2) held = null;
         lastScroll = scroller().scrollTop;
@@ -222,18 +297,23 @@ function createView(host, book, hooks) {
         moved();
       });
     });
-    doc.addEventListener('click', e => {
+    const follow = e => {
       const a = e.target.closest?.('a');
       const href = a && (a.getAttribute('href') || a.getAttributeNS(XLINK, 'href'));
       if (!href) return;
       e.preventDefault();
       if (/^(https?|mailto):/i.test(href)) window.open(href, '_blank', 'noopener');
-      else if (!isExternal(href)) hooks.onLink(resolve(href, book.sections[section - 1]));
-    });
+      else if (!isExternal(href)) hooks.onLink(resolve(href, book.sections[section - 1]), e);
+    };
+    doc.addEventListener('click', hooks.onPlace, true);
+    doc.addEventListener('click', follow);
+    doc.documentElement.toggleAttribute('data-placing', placing);
+    doc.addEventListener('auxclick', e => { if (e.button === 1) follow(e); });
     doc.addEventListener('keydown', hooks.onKey);
     doc.addEventListener('wheel', hooks.onWheel, { passive: false });
     doc.addEventListener('pointerup', hooks.onPointerUp);
     hooks.wireDrop(doc);
+    hooks.wireSwipe(doc);
   }
   function focus() { frame?.contentWindow.focus(); }
 
@@ -241,7 +321,7 @@ function createView(host, book, hooks) {
   const observer = new ResizeObserver(() => {
     if (!doc || !host.clientWidth) return;
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (doc && host.clientWidth) { layout(position()); moved(); } }, 60);
+    resizeTimer = setTimeout(() => { if (doc && host.clientWidth && (outdated() || H() !== laidH)) resized(); }, 60);
   });
   observer.observe(host);
 
@@ -266,7 +346,15 @@ function createView(host, book, hooks) {
       style = { ...style, ...change };
       if (doc) { layout(place); moved(); }
     },
-    setNotes(list) { notes = list; drawPins(); },
+    setNotes(list, marked) { if (!doc) return; notes = list; drawPins(); drawHighlights(marked); },
+    setPlacing(on) { doc?.documentElement.toggleAttribute('data-placing', on); },
+    spotAt,
+    highlightAt({ clientX: x, clientY: y }) {
+      const found = doc && highlights.findLast(h => [...h.range.getClientRects()].some(r => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom));
+      if (!found) return null;
+      const box = frame.getBoundingClientRect();
+      return { id: found.id, right: x + box.left, bottom: y + box.top };
+    },
     selection() {
       const s = doc?.getSelection();
       if (!s?.rangeCount || s.isCollapsed) return null;
@@ -275,11 +363,13 @@ function createView(host, book, hooks) {
       if (!text || !rects.length) return null;
       const entry = nodes.find(n => n.node === range.startContainer) || nodes.find(n => range.comparePoint(n.node, 0) >= 0);
       const offset = entry ? entry.start + (entry.node === range.startContainer ? range.startOffset : 0) : 0;
+      const endNode = nodes.find(n => n.node === range.endContainer) || nodes.findLast(n => range.comparePoint(n.node, n.node.length) <= 0);
+      const end = endNode ? endNode.start + (endNode.node === range.endContainer ? range.endOffset : endNode.node.length) : offset;
       const box = frame.getBoundingClientRect(), last = rects.at(-1);
-      return { page: section, text, fraction: total ? offset / total : 0, last: { right: last.right + box.left, bottom: last.bottom + box.top } };
+      return { page: section, text, fraction: total ? offset / total : 0, end: total ? end / total : 0, last: { right: last.right + box.left, bottom: last.bottom + box.top } };
     },
     clearSelection() { doc?.getSelection()?.removeAllRanges(); },
-    destroy() { token++; observer.disconnect(); clearTimeout(resizeTimer); frame?.remove(); frame = doc = null; host.replaceChildren(); book.destroy(); },
+    destroy() { token++; observer.disconnect(); clearTimeout(resizeTimer); frame?.remove(); frame = doc = null; host.replaceChildren(); },
   };
 }
 

@@ -3,6 +3,7 @@
 
 async function loadOutline(doc) {
   try { doc.outline = await doc.pdf.getOutline() || []; } catch { doc.outline = []; }
+  doc.loaded.outline = doc.outline;
   if (doc === S && settings.tab === 'contents') renderPanel();
 }
 function renderPanel() {
@@ -24,14 +25,20 @@ function renderPanel() {
     ))) : empty('No bookmarks yet. Press B to bookmark your place.'));
     return;
   }
-  const notes = [...doc.notes].sort((a, b) => a.page - b.page || a.created - b.created);
+  const marks = doc.highlights.map(h => ({ ...h, marked: true }));
+  const notes = [...doc.notes, ...marks].sort((a, b) => a.page - b.page || a.created - b.created);
   panel.replaceChildren(notes.length ? el('ul', {}, ...notes.map(note => el('li', { className: 'item' },
-    el('button', { className: 'go', onclick: async () => { const d = S, { fy } = await fractionOf(d, note.page, note.at); if (d === S) goTo(note.page, clamp(fy, 0, 1)); } },
+    el('button', { className: 'go', onclick: () => showNote(note) },
       el('span', { className: 'page-no', textContent: placeName(note.page) }),
-      note.quote ? el('span', { className: 'quote', textContent: note.quote }) : null,
+      note.quote ? quoteOf(note) : null,
       note.text ? el('span', { className: 'body', textContent: note.text }) : null),
-    iconButton('edit', 'Edit note', () => editNote(note)),
-  ))) : empty('No notes yet. Select some text, or press N to add a note here.'));
+    note.marked ? iconButton('close', 'Remove highlight', () => removeItem('highlights', note.id)) : iconButton('edit', 'Edit note', () => editNote(note)),
+  ))) : empty('No notes yet. Select some text to highlight it or add a note, or press N and click a spot on the page.'));
+}
+function quoteOf({ quote, color }) {
+  const node = el('span', { className: 'quote', textContent: quote });
+  if (color) node.dataset.color = color;
+  return node;
 }
 function outlineList(items, depth) {
   return el('ul', {}, ...items.map(item => {
@@ -53,10 +60,12 @@ function outlineList(items, depth) {
       row.append(el('span', { className: 'twist-space' }));
       li.append(row);
     }
-    row.append(el('button', { className: 'go', textContent: item.title, onclick: () => {
-      if (item.dest) goToDestination(item.dest);
+    const go = el('button', { className: 'go', textContent: item.title });
+    onAnyClick(go, e => {
+      if (item.dest) followLink(item.dest, e);
       else if (item.url) window.open(item.url, '_blank', 'noopener');
-    } }));
+    });
+    row.append(go);
     return li;
   }));
 }

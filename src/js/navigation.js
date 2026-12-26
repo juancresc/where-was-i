@@ -42,14 +42,16 @@ let glide = null;     // the scroll in progress
 function glideTo(box, target) {
   const jump = top => box.scrollTo({ top, behavior: 'instant' });
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return jump(target);
+  // Start gently from rest; when already moving, keep going.
+  const ease = glide?.box === box ? t => 1 - (1 - t) ** 3 : t => (1 - Math.cos(Math.PI * t)) / 2;
   const mine = glide = { box, target }, from = box.scrollTop, start = performance.now();
   let last = from;
   const tick = now => {
     if (glide !== mine) return;
     // Stop if something else scrolled, such as the reader's trackpad.
     if (Math.abs(box.scrollTop - last) > 1) { glide = null; return; }
-    const t = clamp((now - start) / 400, 0, 1);
-    jump(from + (target - from) * (1 - (1 - t) ** 3));
+    const t = clamp((now - start) / 700, 0, 1);
+    jump(from + (target - from) * ease(t));
     last = box.scrollTop;
     if (t < 1) requestAnimationFrame(tick); else glide = null;
   };

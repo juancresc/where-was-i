@@ -18,16 +18,20 @@ const store = {
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
-        if (key.startsWith('pdfr:doc:')) { const d = store.get(key.slice(5)); if (d) out.push(d); }
+        if (key.startsWith('pdfr:doc:')) { const d = getDoc(key.slice(9)); if (d) out.push(d); }
       }
     } catch {}
     return out;
   },
 };
-const getDoc = id => store.get('doc:' + id);
+function getDoc(id) {
+  const doc = store.get('doc:' + id);
+  if (doc) doc.highlights ??= []; // saved before there were highlights
+  return doc;
+}
 // Always re-read before changing, so two tabs on the same PDF don't overwrite each other.
 function updateDoc(id, change) {
-  const doc = getDoc(id) || { id, name: 'Untitled.pdf', pages: 0, bookmarks: [], notes: [] };
+  const doc = getDoc(id) || { id, name: 'Untitled.pdf', pages: 0, bookmarks: [], notes: [], highlights: [] };
   change(doc);
   return store.set('doc:' + id, doc);
 }

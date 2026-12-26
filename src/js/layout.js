@@ -22,10 +22,13 @@ function relayout(anchor, cx = midX(), cy = 0) {
   const current = S.rows[rowIndex(anchor.page)];
 
   const natural = current.map(sizeOf);
-  const byWidth = (W - 2 * PAD - GAP * (current.length - 1)) / natural.reduce((sum, p) => sum + p.w, 0);
+  // A page on its own, such as the cover, is sized like half a pair, so the pairs around it fit too.
+  if (settings.layout === 'spread' && natural.length === 1 && S.count > 1) natural.push(natural[0]);
+  const byWidth = (W - 2 * PAD - GAP * (natural.length - 1)) / natural.reduce((sum, p) => sum + p.w, 0);
   const byHeight = (H - 2 * PAD) / Math.max(...natural.map(p => p.h));
   S.scale = S.zoom === 'width' ? byWidth : S.zoom === 'page' ? Math.min(byWidth, byHeight) : S.zoom * CSS_UNITS;
   S.scale = Math.max(S.scale, 0.05);
+  S.fits = S.scale <= byWidth * 1.001;
 
   const shown = settings.layout === 'single' ? [current] : S.rows;
   const laid = shown.map(row => row.map(n => {

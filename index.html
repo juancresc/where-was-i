@@ -18,6 +18,7 @@
   <symbol id="i-plus" viewBox="0 0 20 20"><path d="M4.500 10h11M10 4.500v11"/></symbol>
   <symbol id="i-bookmark" viewBox="0 0 20 20"><path d="M5.500 3h9v14L10 13.500 5.500 17z"/></symbol>
   <symbol id="i-note" viewBox="0 0 20 20"><path d="M3.500 3.500h13v9l-4 4h-9zM12.500 16.500v-4h4M6.500 7.500h7M6.500 10.500h4"/></symbol>
+  <symbol id="i-highlight" viewBox="0 0 20 20"><path d="m7 11 6.500-7.500 3 2.600L10 13.500l-3.500.500z"/><path class="ink" d="M3 17h14"/></symbol>
   <symbol id="i-edit" viewBox="0 0 20 20"><path d="m4 16 .8-3.500L13.500 3.800l2.700 2.700-8.700 8.700z"/></symbol>
   <symbol id="i-close" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></symbol>
   <symbol id="i-rotate" viewBox="0 0 20 20"><path d="M15.500 10a5.500 5.500 0 1 1-1.700-4M14.500 2.500V6H11"/></symbol>
@@ -25,38 +26,56 @@
 
 <header id="toolbar">
   <div class="group">
-    <button id="btn-sidebar" class="icon doc-only" aria-label="Toggle sidebar" title="Sidebar (S)"><svg><use href="#i-sidebar"/></svg></button>
-    <button id="btn-open" title="Open a PDF or EPUB (Cmd/Ctrl+O)">Open</button>
-    <button id="btn-recent" title="Recent files (R)">Recent</button>
+    <button id="btn-sidebar" class="icon doc-only" aria-label="Toggle sidebar" title="Show or hide the sidebar" data-key="S"><svg><use href="#i-sidebar"/></svg></button>
+    <button id="btn-library" title="All your books" data-key="L">Library</button>
     <span id="doc-name" class="doc-only"></span>
   </div>
   <div class="group doc-only">
-    <button id="btn-back" class="icon" aria-label="Scroll back" title="Scroll back (Shift+Space)"><svg><use href="#i-back"/></svg></button>
-    <button id="btn-prev" class="icon" aria-label="Previous page" title="Previous page (←)"><svg><use href="#i-prev"/></svg></button>
+    <button id="btn-back" class="icon" aria-label="Scroll back" title="Scroll back one screen" data-key="Shift Space"><svg><use href="#i-back"/></svg></button>
+    <button id="btn-prev" class="icon" aria-label="Previous page" title="Previous page" data-key="←"><svg><use href="#i-prev"/></svg></button>
     <label class="pager"><input id="page-input" inputmode="numeric" autocomplete="off" aria-label="Page number"> / <span id="page-count">0</span></label>
-    <button id="btn-next" class="icon" aria-label="Next page" title="Next page (→)"><svg><use href="#i-next"/></svg></button>
-    <button id="btn-continue" class="icon" aria-label="Continue reading" title="Continue reading (Space)"><svg><use href="#i-continue"/></svg></button>
+    <button id="btn-next" class="icon" aria-label="Next page" title="Next page" data-key="→"><svg><use href="#i-next"/></svg></button>
+    <button id="btn-continue" class="icon" aria-label="Continue reading" title="Continue reading: scroll one screen" data-key="Space"><svg><use href="#i-continue"/></svg></button>
   </div>
   <div class="group end doc-only">
-    <button id="btn-zoom-out" class="icon" aria-label="Zoom out" title="Zoom out (−)"><svg><use href="#i-minus"/></svg></button>
-    <select id="zoom" aria-label="Zoom">
-      <option id="zoom-custom" value="custom" hidden></option>
-      <option value="width">Fit width</option>
-      <option value="page">Fit page</option>
-      <option value="0.5">50%</option>
-      <option value="0.75">75%</option>
-      <option value="1">100%</option>
-      <option value="1.25">125%</option>
-      <option value="1.5">150%</option>
-      <option value="2">200%</option>
-      <option value="3">300%</option>
-    </select>
-    <button id="btn-zoom-in" class="icon" aria-label="Zoom in" title="Zoom in (+)"><svg><use href="#i-plus"/></svg></button>
-    <button id="btn-bookmark" class="icon" aria-label="Bookmark this page" aria-pressed="false" title="Bookmark this page (B)"><svg><use href="#i-bookmark"/></svg></button>
-    <button id="btn-note" class="icon" aria-label="Add a note" title="Add a note (N)"><svg><use href="#i-note"/></svg></button>
-    <button id="btn-view" popovertarget="view-menu">View</button>
+    <span class="zoom-box">
+      <button id="btn-zoom-out" class="icon" aria-label="Zoom out" title="Zoom out" data-key="−"><svg><use href="#i-minus"/></svg></button>
+      <input id="zoom-input" inputmode="numeric" autocomplete="off" aria-label="Zoom percentage" title="Type a zoom and press Enter">
+      <select id="zoom" aria-label="Zoom presets">
+        <option id="zoom-custom" value="custom" hidden></option>
+        <option value="width">Fit width</option>
+        <option value="page">Fit page</option>
+        <option value="0.5">50%</option>
+        <option value="0.75">75%</option>
+        <option value="1">100%</option>
+        <option value="1.25">125%</option>
+        <option value="1.5">150%</option>
+        <option value="2">200%</option>
+        <option value="3">300%</option>
+      </select>
+      <button id="btn-zoom-in" class="icon" aria-label="Zoom in" title="Zoom in" data-key="+"><svg><use href="#i-plus"/></svg></button>
+    </span>
+    <button id="btn-bookmark" class="icon" aria-label="Bookmark this page" aria-pressed="false" title="Add or remove a bookmark here" data-key="B"><svg><use href="#i-bookmark"/></svg></button>
+    <span class="split">
+      <button id="btn-highlight" class="icon" aria-label="Highlighter" aria-pressed="false" title="Highlighter: turn it on, then select text" data-key="H"><svg><use href="#i-highlight"/></svg></button>
+      <button id="btn-highlight-color" class="icon" popovertarget="highlight-menu" aria-label="Highlight color" title="Highlight color"><svg><use href="#i-next"/></svg></button>
+    </span>
+    <button id="btn-note" class="icon" aria-label="Add a note" aria-pressed="false" title="Add a note: click it, then click a spot on the page" data-key="N"><svg><use href="#i-note"/></svg></button>
+    <button id="btn-view" title="Colors, layout and fullscreen" popovertarget="view-menu">View</button>
   </div>
 </header>
+
+<nav id="tabs" aria-label="Open books" hidden>
+  <div id="tab-list"></div>
+  <button id="btn-new-tab" class="icon" aria-label="Open another book" title="Open another book"><svg><use href="#i-plus"/></svg></button>
+</nav>
+
+<div id="highlight-menu" popover role="group" aria-label="Highlight color">
+  <button data-color="yellow" class="icon" aria-label="Yellow" title="Yellow"></button>
+  <button data-color="green" class="icon" aria-label="Green" title="Green"></button>
+  <button data-color="blue" class="icon" aria-label="Blue" title="Blue"></button>
+  <button data-color="pink" class="icon" aria-label="Pink" title="Pink"></button>
+</div>
 
 <div id="view-menu" popover>
   <fieldset>
@@ -75,8 +94,8 @@
     <label class="sub pdf-only"><input type="checkbox" id="cover"> First page is a cover</label>
   </fieldset>
   <div class="row">
-    <button id="btn-rotate" class="pdf-only"><svg><use href="#i-rotate"/></svg> Rotate</button>
-    <button id="btn-fullscreen" title="Fullscreen (F)">Fullscreen</button>
+    <button id="btn-rotate" title="Turn the pages a quarter turn" class="pdf-only"><svg><use href="#i-rotate"/></svg> Rotate</button>
+    <button id="btn-fullscreen" title="Fill the whole screen" data-key="F">Fullscreen</button>
   </div>
 </div>
 
@@ -98,14 +117,14 @@
       <div class="home-head">
         <h1>Where Was I?</h1>
         <button id="btn-home-close" class="doc-only">Back to reading</button>
-        <button id="btn-home-open" class="primary">Open a book</button>
+        <button id="btn-home-open" class="primary" title="Open PDF or EPUB files" data-key="Mod O">Open a book</button>
       </div>
       <ul id="recent-list"></ul>
       <p id="recent-empty">Nothing here yet. Open a PDF or EPUB, or drop one anywhere in this window.</p>
       <footer>
-        <p>Your books, notes and bookmarks are kept in this browser only. Export a backup before clearing browser data.</p>
+        <p>Your books, notes, highlights and bookmarks are kept in this browser only. Export a backup before clearing browser data.</p>
         <div class="row">
-          <button id="btn-export">Export notes and bookmarks</button>
+          <button id="btn-export">Export notes and highlights</button>
           <button id="btn-import">Import</button>
         </div>
       </footer>
@@ -113,9 +132,14 @@
   </section>
 </main>
 
-<button id="quote-btn" hidden><svg><use href="#i-note"/></svg> Add note</button>
+<div id="selection-menu" hidden>
+  <button id="selection-highlight"><svg><use href="#i-highlight"/></svg> Highlight</button>
+  <button id="selection-note"><svg><use href="#i-note"/></svg> Add note</button>
+  <button id="selection-remove"><svg><use href="#i-close"/></svg> Remove highlight</button>
+</div>
 <div id="drop-hint" hidden>Drop the file to open it</div>
 <div id="loading" role="status" hidden></div>
+<div id="tooltip" popover="manual" aria-hidden="true"></div>
 <div id="toast" role="status" hidden></div>
 
 <dialog id="dialog">
@@ -133,7 +157,7 @@
   </form>
 </dialog>
 
-<input type="file" id="file-input" accept=".pdf,.epub,application/pdf,application/epub+zip" hidden>
+<input type="file" id="file-input" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple hidden>
 <input type="file" id="import-input" accept=".json,application/json" hidden>
 
 <p id="load-error" hidden>Where Was I? could not load its files. Keep the <code>src</code> folder next to <code>index.html</code>. On a Mac, also allow your browser to read this folder in System Settings → Privacy &amp; Security → Files and Folders, or move the app out of Documents, Desktop and Downloads.</p>
@@ -146,6 +170,7 @@
 <script src="src/js/epub-view.js"></script>
 <script src="src/js/pdf-engine.js"></script>
 <script src="src/js/open.js"></script>
+<script src="src/js/tabs.js"></script>
 <script src="src/js/position.js"></script>
 <script src="src/js/layout.js"></script>
 <script src="src/js/navigation.js"></script>
@@ -154,6 +179,7 @@
 <script src="src/js/dialog.js"></script>
 <script src="src/js/notes.js"></script>
 <script src="src/js/sidebar.js"></script>
+<script src="src/js/tooltip.js"></script>
 <script src="src/js/library.js"></script>
 <script src="src/js/events.js"></script>
 <script src="src/js/main.js"></script>

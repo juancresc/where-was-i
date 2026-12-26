@@ -82,7 +82,7 @@ function addLinks(v, annotations, viewport) {
     const [x2, y2] = viewport.convertToViewportPoint(a.rect[2], a.rect[3]);
     const link = el('a', { className: 'link', href: a.url || '#' });
     if (a.url) { link.target = '_blank'; link.rel = 'noopener noreferrer'; link.title = a.url; }
-    else link.onclick = e => { e.preventDefault(); goToDestination(a.dest); };
+    else onAnyClick(link, e => { e.preventDefault(); followLink(a.dest, e); });
     link.setAttribute('aria-label', a.url || 'Go to a place in this document');
     Object.assign(link.style, {
       left: 100 * Math.min(x1, x2) / viewport.width + '%', top: 100 * Math.min(y1, y2) / viewport.height + '%',
@@ -92,21 +92,26 @@ function addLinks(v, annotations, viewport) {
   }
 }
 async function goToDestination(dest) {
-  const doc = S;
+  const doc = S, to = await findDestination(doc, dest);
+  if (to && doc === S) goTo(to.page, to.fy);
+}
+// Finds where a link inside a book leads, as a page or section and a place in it.
+async function findDestination(doc, dest) {
   if (doc.kind === 'epub') {
-    const n = doc.book.sections.indexOf(dest.path) + 1;
-    if (n) showSection(n, { id: dest.id }); else toast('That link points to a place that isn’t in this book.');
-    return;
+    const page = doc.book.sections.indexOf(dest.path) + 1;
+    if (page) return { page, fy: { id: dest.id } };
+    toast('That link points to a place that isn’t in this book.');
+    return null;
   }
   try {
     if (typeof dest === 'string') dest = await doc.pdf.getDestination(dest);
-    if (!Array.isArray(dest)) return;
+    if (!Array.isArray(dest)) return null;
     const n = (typeof dest[0] === 'object' ? await doc.pdf.getPageIndex(dest[0]) : dest[0]) + 1;
     const kind = dest[1]?.name;
     const y = kind === 'XYZ' ? dest[3] : kind === 'FitH' || kind === 'FitBH' ? dest[2] : null;
     const fy = y == null ? null : (await fractionOf(doc, n, [dest[2] ?? 0, y])).fy;
-    if (doc === S) goTo(n, fy);
-  } catch (err) { console.warn(err); toast('That link points to a place that isn’t in this document.'); }
+    return { page: n, fy };
+  } catch (err) { console.warn(err); toast('That link points to a place that isn’t in this document.'); return null; }
 }
 // Converts a point in PDF units into fractions of the page as currently rotated.
 async function fractionOf(doc, n, [x, y]) {
