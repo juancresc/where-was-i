@@ -441,14 +441,19 @@ function mostVisiblePage() {
 // page you asked for as the current one until you scroll away.
 function setPin(page) { S.pin = { page, top: viewer.scrollTop }; S.page = page; }
 
-function goTo(page, fy = null) {
+function goTo(page, fy = null, keepLeft = false) {
   if (!S) return;
   page = clamp(page, 1, S.count);
   if (S.kind === 'epub') return showSection(page, fy ?? 0);
+  const left = viewer.scrollLeft;
   if (settings.layout === 'single' && !S.rects[page - 1]) relayout({ page, fx: 0.5, fy: 0 });
   const r = S.rects[page - 1];
   viewer.scrollTop = fy == null ? r.y - PAD : r.y + fy * r.h - 40;
-  if (r.x < viewer.scrollLeft || r.x + r.w > viewer.scrollLeft + viewer.clientWidth) viewer.scrollLeft = r.x - PAD;
+  if (keepLeft) viewer.scrollLeft = left;
+  // When keeping the sideways position, move only if none of the row would be showing.
+  const row = S.rows[rowIndex(page)].map(n => S.rects[n - 1]), end = row.at(-1);
+  const from = viewer.scrollLeft, to = from + viewer.clientWidth;
+  if (keepLeft ? end.x + end.w <= from || row[0].x >= to : r.x < from || r.x + r.w > to) viewer.scrollLeft = r.x - PAD;
   setPin(page);
   onScroll();
   updateChrome();
@@ -466,8 +471,47 @@ function step(direction) {
     return true;
   }
   const row = S.rows[rowIndex(S.page) + direction];
-  if (row) goTo(row[0]);
+  if (row) goTo(row[0], null, true);
   return !!row;
+}
+
+/* ---------- Continue reading: scroll almost a screen, then move to the next page or section ---------- */
+
+const OVERLAP = 0.15; // share of the screen that stays visible, so you don't lose your line
+let glide = null;     // the scroll in progress
+function glideTo(box, target) {
+  const jump = top => box.scrollTo({ top, behavior: 'instant' });
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return jump(target);
+  const mine = glide = { box, target }, from = box.scrollTop, start = performance.now();
+  let last = from;
+  const tick = now => {
+    if (glide !== mine) return;
+    // Stop if something else scrolled, such as the reader's trackpad.
+    if (Math.abs(box.scrollTop - last) > 1) { glide = null; return; }
+    const t = clamp((now - start) / 400, 0, 1);
+    jump(from + (target - from) * (1 - (1 - t) ** 3));
+    last = box.scrollTop;
+    if (t < 1) requestAnimationFrame(tick); else glide = null;
+  };
+  requestAnimationFrame(tick);
+}
+function readOn(repeat = false) {
+  if (!S) return;
+  const epub = S.kind === 'epub';
+  const end = () => toast('You’ve reached the end.');
+  if (epub && settings.layout !== 'scroll') { if (!step(1)) end(); return; }
+  const box = epub ? S.view?.scroller() : viewer;
+  if (!box) return;
+  const bottom = box.scrollHeight - box.clientHeight;
+  if (bottom - box.scrollTop > PAD) {
+    const moving = glide?.box === box;
+    if (moving && repeat) return;
+    const from = moving ? glide.target : box.scrollTop;
+    glideTo(box, Math.min(bottom, from + box.clientHeight * (1 - OVERLAP)));
+  } else if (!repeat) {
+    glide = null;
+    if (!(epub || settings.layout === 'single') || !step(1)) end();
+  }
 }
 
 /* ---------- Rendering: only pages near the screen exist in the DOM ---------- */
@@ -966,6 +1010,7 @@ $('import-input').onchange = e => { if (e.target.files[0]) importData(e.target.f
 $('btn-sidebar').onclick = toggleSidebar;
 $('btn-prev').onclick = () => step(-1);
 $('btn-next').onclick = () => step(1);
+$('btn-continue').onclick = () => readOn();
 $('btn-zoom-in').onclick = () => zoomStep(1);
 $('btn-zoom-out').onclick = () => zoomStep(-1);
 $('zoom').onchange = e => { const v = e.target.value; setZoom(Number(v) || v); focusReader(); };
@@ -1082,17 +1127,18 @@ function onKey(e) {
   if (document.body.classList.contains('show-home')) { if (key === 'escape') showHome(false); return; }
   const single = settings.layout === 'single', wide = viewer.scrollWidth > viewer.clientWidth + 1;
   const onButton = e.target.closest('button, a');
+  if (key === ' ' && !e.shiftKey && !onButton) { e.preventDefault(); readOn(e.repeat); return; }
   if (S.kind === 'epub') {
-    const paged = settings.layout !== 'scroll', space = key === ' ' && !onButton;
-    const down = key === 'pagedown' || key === 'arrowdown' || (space && !e.shiftKey);
-    const up = key === 'pageup' || key === 'arrowup' || (space && e.shiftKey);
+    const paged = settings.layout !== 'scroll';
+    const down = key === 'pagedown' || key === 'arrowdown';
+    const up = key === 'pageup' || key === 'arrowup' || (key === ' ' && !onButton);
     if ((down || up) && (paged || S.view?.atEdge(down ? 1 : -1))) { e.preventDefault(); if (!e.repeat || paged) stepReading(down ? 1 : -1); return; }
   }
   if (key === 'arrowright' && !wide) { e.preventDefault(); step(1); }
   else if (key === 'arrowleft' && !wide) { e.preventDefault(); step(-1); }
   else if (key === 'home') { e.preventDefault(); goTo(1); }
   else if (key === 'end') { e.preventDefault(); goTo(S.count); }
-  else if (single && (key === 'pagedown' || key === 'arrowdown' || (key === ' ' && !e.shiftKey && !onButton)) && atEdge(1)) { e.preventDefault(); turn(1); }
+  else if (single && (key === 'pagedown' || key === 'arrowdown') && atEdge(1)) { e.preventDefault(); turn(1); }
   else if (single && (key === 'pageup' || key === 'arrowup' || (key === ' ' && e.shiftKey && !onButton)) && atEdge(-1)) { e.preventDefault(); turn(-1); }
   else if (key === '+' || key === '=') zoomStep(1);
   else if (key === '-') zoomStep(-1);

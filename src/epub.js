@@ -437,6 +437,7 @@ function createView(host, book, hooks) {
 
   return {
     show, focus, position, visibleEnd,
+    scroller: () => doc && scroller(),
     atEdge(direction) {
       if (paged()) return direction > 0 ? turned >= pageCount - 1 : turned <= 0;
       const s = scroller();

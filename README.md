@@ -15,6 +15,7 @@ Next time, your last book reopens where you left off. Tested in Chrome; other br
 ## Features
 
 - **Your place is saved** as you read: page, scroll position and zoom.
+- **Continue reading** scrolls smoothly to the next part, keeping the last few lines in view, and moves on to the next page or section when you reach the end.
 - **Recent books**, with your progress in each.
 - **Notes**, on selected text or on a page, and **bookmarks** you can name.
 - **Zoom** with buttons, presets, trackpad pinch or Cmd/Ctrl + scroll. In an EPUB it changes the text size.
@@ -27,6 +28,7 @@ Next time, your last book reopens where you left off. Tested in Chrome; other br
 | Key | Action |
 | --- | --- |
 | `←` `→` | Previous / next page (or EPUB section when scrolling) |
+| `Space` | Continue reading |
 | `Home` `End` | First / last page or section |
 | `+` `-` | Zoom |
 | `Cmd/Ctrl` + `0` | Fit width (PDF) or normal text size (EPUB) |
