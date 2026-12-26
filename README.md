@@ -1,13 +1,13 @@
 # Where Was I?
 
-A PDF and EPUB reader that remembers your place. It is one HTML file: no server, no install, no account, and it works offline.
+A PDF and EPUB reader that remembers your place. It is a plain web page you open from a folder: no server, no install, no account, and it works offline.
 
 ![Reading an EPUB in the soft dark view, with a note in the sidebar and a bookmark](docs/screenshot.png)
 
 ## Use it
 
-1. Download [`index.html`](index.html) (on its GitHub page, use **Download raw file**).
-2. Double-click it to open it in your browser.
+1. On GitHub, choose **Code → Download ZIP** and unzip it (or clone the repository).
+2. Double-click `index.html`. Keep the `src` folder next to it.
 3. Open a PDF or EPUB, or drop one on the window.
 
 Next time, your last book reopens where you left off. Tested in Chrome; other browsers are untested.
@@ -15,7 +15,7 @@ Next time, your last book reopens where you left off. Tested in Chrome; other br
 ## Features
 
 - **Your place is saved** as you read: page, scroll position and zoom.
-- **Continue reading** scrolls smoothly to the next part, keeping the last few lines in view, and moves on to the next page or section when you reach the end.
+- **Continue reading** scrolls smoothly to the next part, keeping the last few lines in view, and moves on to the next page or section when you reach the end. **Scroll back** does the same in reverse.
 - **Recent books**, with your progress in each.
 - **Notes**, on selected text or on a page, and **bookmarks** you can name.
 - **Zoom** with buttons, presets, trackpad pinch or Cmd/Ctrl + scroll. In an EPUB it changes the text size.
@@ -29,6 +29,7 @@ Next time, your last book reopens where you left off. Tested in Chrome; other br
 | --- | --- |
 | `←` `→` | Previous / next page (or EPUB section when scrolling) |
 | `Space` | Continue reading |
+| `Shift` + `Space` | Scroll back |
 | `Home` `End` | First / last page or section |
 | `+` `-` | Zoom |
 | `Cmd/Ctrl` + `0` | Fit width (PDF) or normal text size (EPUB) |
@@ -55,13 +56,22 @@ Notes are matched to a book by its contents, so renaming or moving the file keep
 
 ## Development
 
-The source is in `src/`. The `index.html` at the top level is generated, so don't edit it directly. After a change, rebuild it with Node.js (no packages needed):
+There is no build step: edit the files and reload `index.html`.
+
+- `index.html`: the page, and the list of scripts in load order.
+- `src/style.css`: all styles.
+- `src/js/`: the app, one file per area, such as `open.js`, `navigation.js`, `notes.js` and `epub-view.js`. They are plain scripts that share one scope, because browsers block ES modules on `file://` pages.
+- `src/vendor/`: PDF.js and its fonts and character maps, loaded only when a PDF needs them.
+
+### One-file version
+
+On a Mac, the browser may not be allowed to read the `src` folder when the app is in Documents, Desktop or Downloads. Allow it in System Settings → Privacy & Security → Files and Folders, move the app elsewhere, or pack everything into a single file (needs Node.js, no packages):
 
 ```sh
 node build.mjs
 ```
 
-Everything goes into one file because macOS may let the browser read only the file you double-click, not the ones next to it.
+This writes `dist/where-was-i.html`, about 5 MB, which works on its own.
 
 ## Credits
 

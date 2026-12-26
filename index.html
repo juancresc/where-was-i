@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Where Was I?</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="src/style.css">
 </head>
 <body class="no-doc">
 
@@ -12,6 +12,7 @@
   <symbol id="i-sidebar" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13"/></symbol>
   <symbol id="i-prev" viewBox="0 0 20 20"><path d="M12 4.5 6.5 10l5.500 5.500"/></symbol>
   <symbol id="i-next" viewBox="0 0 20 20"><path d="M8 4.500 13.500 10 8 15.500"/></symbol>
+  <symbol id="i-back" viewBox="0 0 20 20"><path d="M4.500 9.500 10 4l5.500 5.500M4.500 15 10 9.500l5.500 5.500"/></symbol>
   <symbol id="i-continue" viewBox="0 0 20 20"><path d="M4.500 5 10 10.500 15.500 5M4.500 10.500 10 16l5.500-5.500"/></symbol>
   <symbol id="i-minus" viewBox="0 0 20 20"><path d="M4.500 10h11"/></symbol>
   <symbol id="i-plus" viewBox="0 0 20 20"><path d="M4.500 10h11M10 4.500v11"/></symbol>
@@ -30,6 +31,7 @@
     <span id="doc-name" class="doc-only"></span>
   </div>
   <div class="group doc-only">
+    <button id="btn-back" class="icon" aria-label="Scroll back" title="Scroll back (Shift+Space)"><svg><use href="#i-back"/></svg></button>
     <button id="btn-prev" class="icon" aria-label="Previous page" title="Previous page (←)"><svg><use href="#i-prev"/></svg></button>
     <label class="pager"><input id="page-input" inputmode="numeric" autocomplete="off" aria-label="Page number"> / <span id="page-count">0</span></label>
     <button id="btn-next" class="icon" aria-label="Next page" title="Next page (→)"><svg><use href="#i-next"/></svg></button>
@@ -134,8 +136,26 @@
 <input type="file" id="file-input" accept=".pdf,.epub,application/pdf,application/epub+zip" hidden>
 <input type="file" id="import-input" accept=".json,application/json" hidden>
 
-<script src="vendor/pdfjs.js"></script>
-<script src="epub.js"></script>
-<script src="app.js"></script>
+<p id="load-error" hidden>Where Was I? could not load its files. Keep the <code>src</code> folder next to <code>index.html</code>. On a Mac, also allow your browser to read this folder in System Settings → Privacy &amp; Security → Files and Folders, or move the app out of Documents, Desktop and Downloads.</p>
+
+<!-- Plain scripts, in this order: browsers block ES modules on file:// pages. -->
+<script src="src/js/dom.js" onerror="const e = document.getElementById('load-error'); e.hidden = false; document.body.replaceChildren(e)"></script>
+<script src="src/js/storage.js"></script>
+<script src="src/js/state.js"></script>
+<script src="src/js/epub-book.js"></script>
+<script src="src/js/epub-view.js"></script>
+<script src="src/js/pdf-engine.js"></script>
+<script src="src/js/open.js"></script>
+<script src="src/js/position.js"></script>
+<script src="src/js/layout.js"></script>
+<script src="src/js/navigation.js"></script>
+<script src="src/js/render.js"></script>
+<script src="src/js/view-options.js"></script>
+<script src="src/js/dialog.js"></script>
+<script src="src/js/notes.js"></script>
+<script src="src/js/sidebar.js"></script>
+<script src="src/js/library.js"></script>
+<script src="src/js/events.js"></script>
+<script src="src/js/main.js"></script>
 </body>
 </html>

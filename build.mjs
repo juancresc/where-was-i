@@ -1,23 +1,21 @@
-// Builds the self-contained index.html from src/. Run: node build.mjs
-// One file on purpose: macOS only lets the browser read the file you double-click,
-// not its neighbours, when it lives in Documents, Desktop or Downloads.
+// Optional: packs the app into one file, dist/where-was-i.html, that works on its own.
+// Run: node build.mjs
 import fs from 'node:fs';
-const read = f => fs.readFileSync(new URL('src/' + f, import.meta.url), 'utf8');
+const read = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
 const js = s => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
-const put = (html, tag, content) => {
-  if (html.split(tag).length !== 2) throw new Error('Expected exactly once: ' + tag);
-  return html.replace(tag, () => content);
-};
-let html = read('index.html');
-html = put(html, '<link rel="stylesheet" href="style.css">', `<style>\n${read('style.css')}</style>`);
-const packs = ['cmaps', 'fonts', 'wasm'].map(name => {
-  const src = read(`vendor/${name}.js`);
-  const json = src.slice(src.indexOf('={"') + 1, src.lastIndexOf(';'));
-  JSON.parse(json);
-  return `<script type="application/json" id="pack-${name}">${json}</script>`;
-}).join('\n');
-html = put(html, '<script src="vendor/pdfjs.js"></script>', `${packs}\n<script>\n${js(read('vendor/pdfjs.js'))}</script>`);
-html = put(html, '<script src="epub.js"></script>', `<script>\n${js(read('epub.js'))}</script>`);
-html = put(html, '<script src="app.js"></script>', `<script>\n${js(read('app.js'))}</script>`);
-fs.writeFileSync(new URL('index.html', import.meta.url), html);
-console.log('index.html', (html.length / 1048576).toFixed(1) + ' MB');
+
+const vendor = ['pdfjs', 'cmaps', 'fonts', 'wasm']
+  .map(name => `<script type="text/plain" id="vendor-${name}">${js(read(`src/vendor/${name}.js`))}</script>\n`).join('');
+let first = true;
+const html = read('index.html')
+  .replace(/<link rel="stylesheet" href="([^"]+)">/, (_, file) => `<style>\n${read(file)}</style>`)
+  .replace(/<script src="([^"]+)"[^>]*><\/script>/g, (_, file) => {
+    const before = first ? vendor : '';
+    first = false;
+    return `${before}<script>\n${js(read(file))}</script>`;
+  });
+if (/<script src=|<link rel="stylesheet"/.test(html.slice(0, html.indexOf('<script'))) || first) throw new Error('index.html was not packed completely');
+
+fs.mkdirSync(new URL('dist/', import.meta.url), { recursive: true });
+fs.writeFileSync(new URL('dist/where-was-i.html', import.meta.url), html);
+console.log('dist/where-was-i.html', (html.length / 1048576).toFixed(1) + ' MB');
